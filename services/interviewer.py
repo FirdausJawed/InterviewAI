@@ -10,37 +10,23 @@ TOPICS = list(CONCEPT_DB.keys())
 
 def generate_question():
     topic = random.choice(TOPICS)
-    # avoid repeating same topic twice
-    if "last_topic" in globals() and len(TOPICS) > 1:
-        while topic == globals()["last_topic"]:
-            topic = random.choice(TOPICS)
-
-    globals()["last_topic"] = topic
-    
     topic_data = CONCEPT_DB[topic]
 
     base_question = topic_data["base_question"]
     concepts = topic_data["concepts"]
 
     prompt = f"""
-    You are a senior backend interviewer at a top tech company.
+    You are a senior backend interviewer.
 
     Base problem:
     {base_question}
 
-    Transform this into a realistic interview scenario.
-
-    Add:
-    - scale (users, QPS, data size)
-    - constraints (latency, availability, cost)
-    - real-world context (payments, login, messaging, etc.)
+    Turn it into a realistic interview scenario by adding:
+    - scale
+    - constraints
     - 1 edge case
 
-    Rules:
-    - Do NOT change the core problem
-    - Keep it under 3 lines
-    - Make it feel like a real interview
-
+    Keep it concise (2–3 lines).
     Return ONLY the question.
     """
 
@@ -51,3 +37,30 @@ def generate_question():
         "question": question.strip(),
         "expected_concepts": concepts
     }
+
+
+# 🔥 NEW: Follow-up generator
+def generate_followup(question, chat_history, user_answer):
+    history_text = "\n".join(
+        [f"{m['role']}: {m['content']}" for m in chat_history]
+    )
+
+    prompt = f"""
+    You are a senior backend interviewer.
+
+    Interview so far:
+    {history_text}
+
+    Candidate's latest answer:
+    {user_answer}
+
+    Ask ONE follow-up question:
+    - Go deeper technically
+    - Challenge assumptions
+    - Ask edge cases
+
+    Keep it short and sharp.
+    Return only the question.
+    """
+
+    return call_llm(prompt)

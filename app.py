@@ -1,17 +1,21 @@
 import streamlit as st
-from services.interviewer import generate_question
+from services.interviewer import generate_question, generate_followup
 from services.evaluator import evaluate_answer
 
 st.set_page_config(page_title="Interview Simulator AI", layout="wide")
 
-st.title("Interview Simulator AI")
+st.title("🧠 Interview Simulator AI")
 
 # -------------------------------
 # SESSION STATE INIT
 # -------------------------------
 
 if "question_data" not in st.session_state:
-    st.session_state.question_data = generate_question()
+    q = generate_question()
+    st.session_state.question_data = q
+    st.session_state.chat_history = [
+        {"role": "interviewer", "content": q["question"]}
+    ]
 
 if "feedback" not in st.session_state:
     st.session_state.feedback = None
@@ -21,22 +25,25 @@ if "reset_answer" not in st.session_state:
 
 
 # -------------------------------
-# HANDLE RESET BEFORE UI RENDER
+# HANDLE RESET (BEFORE UI)
 # -------------------------------
 
 if st.session_state.reset_answer:
-    st.session_state.answer_box = ""   # ✅ safe now (before widget)
+    st.session_state.answer_box = ""
     st.session_state.reset_answer = False
 
 
 # -------------------------------
-# DISPLAY QUESTION
+# CHAT UI
 # -------------------------------
 
-q_data = st.session_state.question_data
+st.subheader("💬 Interview")
 
-st.subheader("Question")
-st.write(q_data["question"])
+for msg in st.session_state.chat_history:
+    if msg["role"] == "interviewer":
+        st.markdown(f"**👨‍💻 Interviewer:** {msg['content']}")
+    else:
+        st.markdown(f"**🧑 You:** {msg['content']}")
 
 
 # -------------------------------
@@ -47,20 +54,56 @@ st.text_area(
     "Your Answer:",
     height=200,
     key="answer_box",
-    placeholder="Start typing your design approach..."
+    placeholder="Answer like you're in a real interview..."
 )
 
 
 # -------------------------------
-# SUBMIT ANSWER
+# SUBMIT ANSWER (MULTI-TURN)
 # -------------------------------
 
 if st.button("Submit Answer"):
     user_answer = st.session_state.get("answer_box", "")
 
     if user_answer.strip():
-        feedback = evaluate_answer(q_data, user_answer)
-        st.session_state.feedback = feedback
+        # store user answer
+        st.session_state.chat_history.append({
+            "role": "user",
+            "content": user_answer
+        })
+
+        # generate follow-up
+        followup = generate_followup(
+            st.session_state.question_data["question"],
+            st.session_state.chat_history,
+            user_answer
+        )
+
+        # store follow-up
+        st.session_state.chat_history.append({
+            "role": "interviewer",
+            "content": followup
+        })
+
+        st.session_state.reset_answer = True
+        st.rerun()
+
+
+# -------------------------------
+# END INTERVIEW → EVALUATE
+# -------------------------------
+
+if st.button("End Interview"):
+    full_answer = " ".join(
+        [m["content"] for m in st.session_state.chat_history if m["role"] == "user"]
+    )
+
+    feedback = evaluate_answer(
+        st.session_state.question_data,
+        full_answer
+    )
+
+    st.session_state.feedback = feedback
 
 
 # -------------------------------
@@ -71,7 +114,7 @@ if st.session_state.feedback:
     feedback = st.session_state.feedback
 
     if "error" in feedback:
-        st.error("Something went wrong with evaluation")
+        st.error("Evaluation failed")
         st.write(feedback["raw"])
     else:
         st.subheader("📊 Feedback")
@@ -93,11 +136,17 @@ if st.session_state.feedback:
 
 
 # -------------------------------
-# NEXT QUESTION (FIXED FLOW)
+# NEXT QUESTION (FULL RESET)
 # -------------------------------
 
 if st.button("Next Question"):
-    st.session_state.question_data = generate_question()
+    q = generate_question()
+
+    st.session_state.question_data = q
+    st.session_state.chat_history = [
+        {"role": "interviewer", "content": q["question"]}
+    ]
+
     st.session_state.feedback = None
-    st.session_state.reset_answer = True   # 🔥 trigger reset safely
+    st.session_state.reset_answer = True
     st.rerun()
