@@ -1,11 +1,10 @@
-import os
 from openai import OpenAI
-from dotenv import load_dotenv
-
-load_dotenv()
+import os
 
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
+
+# existing
 def call_llm(prompt):
     response = client.chat.completions.create(
         model="gpt-4o-mini",
@@ -13,15 +12,22 @@ def call_llm(prompt):
             {"role": "system", "content": "You are a senior backend engineer interviewer."},
             {"role": "user", "content": prompt}
         ],
-        temperature=0.7
+        temperature=0.3
     )
-
     return response.choices[0].message.content
 
-# 🔥 NEW: Embedding function
-def get_embedding(text):
+
+# 🔥 ADD THIS FUNCTION
+def get_embeddings(texts):
+    """
+    Takes list[str] → returns list of embedding vectors
+    """
+    if isinstance(texts, str):
+        texts = [texts]
+
     response = client.embeddings.create(
         model="text-embedding-3-small",
-        input=text
+        input=texts
     )
-    return response.data[0].embedding
+
+    return [item.embedding for item in response.data]

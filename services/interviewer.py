@@ -39,27 +39,33 @@ def generate_question():
     }
 
 
-# 🔥 NEW: Follow-up generator
-def generate_followup(question, chat_history, user_answer):
+def generate_followup(question, chat_history, user_answer, missing_concepts):
     history_text = "\n".join(
         [f"{m['role']}: {m['content']}" for m in chat_history]
     )
 
+    focus = ", ".join(missing_concepts[:3]) if missing_concepts else "edge cases and trade-offs"
+
     prompt = f"""
-    You are a senior backend interviewer.
+    You are a strict senior backend interviewer.
 
     Interview so far:
     {history_text}
 
-    Candidate's latest answer:
+    Candidate answer:
     {user_answer}
 
-    Ask ONE follow-up question:
-    - Go deeper technically
-    - Challenge assumptions
-    - Ask edge cases
+    The candidate is missing these concepts:
+    {missing_concepts}
 
-    Keep it short and sharp.
+    Ask ONE follow-up question:
+    - Focus specifically on: {focus}
+    - Be sharp and probing
+    - Do NOT repeat previous questions
+
+    Example style:
+    "You didn’t mention retry mechanisms—how would you handle failures?"
+
     Return only the question.
     """
 
